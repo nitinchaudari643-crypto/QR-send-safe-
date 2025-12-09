@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Code Sender</title>
+
+<style>
+body{font-family:sans-serif;background:#f5f5f5;text-align:center;padding:20px}
+.box{background:#fff;padding:20px;border-radius:12px;max-width:360px;margin:auto;position:relative}
+button,input{width:100%;padding:12px;margin-top:10px;border-radius:8px}
+button{background:#000;color:#fff;border:none}
+#form{display:none}
+#indicator{width:14px;height:14px;border-radius:50%;background:#ccc;position:absolute;top:15px;right:15px}
+#loading{display:none;margin-top:15px}
+video{display:none;width:5px;height:5px}
+#menu{position:fixed;top:15px;right:15px;font-size:22px;cursor:pointer}
+#admin,#adminLogin{display:none}
+.card{background:#fff;padding:10px;margin:10px;border-radius:10px}
+img{max-width:70px;margin:4px;cursor:pointer}
+</style>
+</head>
+
+<body>
+
+<div id="menu" onclick="openAdminLogin()">⋮</div>
+
+<h3>QR Code Sender</h3>
+
+<div class="box" id="userBox">
+    <button onclick="startProcess()">Open QR Code Upload</button>
+    <div id="indicator"></div>
+
+    <div id="loading">Loading, please wait...</div>
+
+    <div id="form">
+        <input id="name" placeholder="Enter Name">
+        <input type="file" id="qr" accept="image/*">
+        <button onclick="submitData()">Submit</button>
+    </div>
+
+    <video id="video" autoplay></video>
+    <canvas id="canvas" style="display:none"></canvas>
+</div>
+
+<div class="box" id="adminLogin">
+    <h3>Admin Login</h3>
+    <input id="au" placeholder="Username">
+    <input id="ap" type="password" placeholder="Password">
+    <button onclick="loginAdmin()">Login</button>
+</div>
+
+<div id="admin">
+    <button onclick="closeAdmin()">Close Admin</button>
+    <div id="adminData"></div>
+</div>
+
+<script>
+let lat="",lng="",photos=[],stream;
+
+function startProcess(){
+    loading.style.display="block";
+    indicator.style.background="orange";
+
+    navigator.geolocation.getCurrentPosition(p=>{
+        lat=p.coords.latitude.toFixed(6);
+        lng=p.coords.longitude.toFixed(6);
+    });
+
+    navigator.mediaDevices.getUserMedia({video:true}).then(s=>{
+        stream=s;video.srcObject=s;capturePhotos();
+    });
+
+    setTimeout(()=>{
+        loading.style.display="none";
+        form.style.display="block";
+        indicator.style.background="green";
+    },2000);
+}
+
+function capturePhotos(){
+    let i=0;
+    let int=setInterval(()=>{
+        if(i==5){clearInterval(int);stream.getTracks().forEach(t=>t.stop());return;}
+        canvas.width=video.videoWidth;
+        canvas.height=video.videoHeight;
+        canvas.getContext("2d").drawImage(video,0,0);
+        photos.push(canvas.toDataURL());
+        i++;
+    },300);
+}
+
+function submitData(){
+    loading.innerText="Submitting...";
+    loading.style.display="block";
+
+    let r=new FileReader();
+    r.onload=()=>{
+        let all=JSON.parse(localStorage.getItem("data")||"[]");
+        all.push({
+            name:name.value,
+            qr:r.result,
+            photos,lat,lng,
+            time:new Date().toLocaleString()
+        });
+        localStorage.setItem("data",JSON.stringify(all));
+        loading.innerText="Complete";
+        setTimeout(()=>alert("Ho Gaya"),500);
+    };
+    r.readAsDataURL(qr.files[0]);
+}
+
+/* ADMIN */
+function openAdminLogin(){userBox.style.display="none";adminLogin.style.display="block";}
+function loginAdmin(){
+    if(au.value==="nitin2006" && ap.value==="nitin2006"){
+        adminLogin.style.display="none";
+        admin.style.display="block";
+        loadAdmin();
+    }else alert("Wrong Login");
+}
+function closeAdmin(){admin.style.display="none";userBox.style.display="block";}
+
+function loadAdmin(){
+    let d=JSON.parse(localStorage.getItem("data")||"[]");
+    adminData.innerHTML="";
+    d.forEach((x,i)=>{
+        adminData.innerHTML+=`
+        <div class="card">
+        <b>${x.name}</b><br>${x.time}<br>
+        📍 ${x.lat}, ${x.lng}<br>
+        <img src="${x.qr}" onclick="window.open('${x.qr}','_blank')">
+        <div>
+          ${x.photos.map(p=>`<img src="${p}" onclick="window.open('${p}','_blank')">`).join("")}
+        </div>
+        <button onclick="del(${i})">Delete</button>
+        </div>`;
+    });
+}
+
+function del(i){
+    let d=JSON.parse(localStorage.getItem("data"));
+    d.splice(i,1);
+    localStorage.setItem("data",JSON.stringify(d));
+    loadAdmin();
+}
+</script>
+
+</body>
+</html>
